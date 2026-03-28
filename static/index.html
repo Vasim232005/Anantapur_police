@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Police Complaint Portal</title>
+    <!-- Tailwind CSS for sleek styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QR Code Script -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        .chat-bubble-user { background: #3b82f6; border-radius: 20px 20px 0 20px; }
+        .chat-bubble-bot { background: #1e293b; border-radius: 20px 20px 20px 0; border: 1px solid #334155; }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .mic-pulse { animation: pulse 1.5s infinite; }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Header -->
+    <div class="w-full max-w-2xl glass-panel rounded-t-2xl p-4 flex justify-between items-center z-10">
+        <div>
+            <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-500">
+                AI Police Portal
+            </h1>
+            <p class="text-xs text-gray-400">Speak. We'll handle the official FIR.</p>
+        </div>
+        <select id="langSelect" class="bg-slate-800 text-sm p-2 rounded border border-slate-700 outline-none">
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="hi">हिंदी (Hindi)</option>
+            <option value="en">English</option>
+        </select>
+    </div>
+
+    <!-- Chat Area -->
+    <div id="chatBox" class="w-full max-w-2xl flex-1 glass-panel border-t-0 p-4 overflow-y-auto space-y-4 flex flex-col">
+        <!-- Initial Bot Message -->
+        <div class="flex gap-3 max-w-[85%]">
+            <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center font-bold text-sm shrink-0">AI</div>
+            <div class="chat-bubble-bot p-3 text-sm text-gray-200">
+                నమస్కారం! నేను మీ AI అసిస్టెంట్ పోలీసు అధికారిని. మీ ఇబ్బంది ఏమిటో చెప్పండి. (Hello! I am your AI assistant. How can I help you today?)
+            </div>
+        </div>
+    </div>
+
+    <!-- Generated FIR & Unique Tools Preview (Hidden initially) -->
+    <div id="firPreview" class="hidden w-full max-w-2xl glass-panel border-t border-slate-700 p-4 overflow-y-auto h-64">
+        <h3 class="font-bold text-white mb-2 border-b border-gray-600 pb-1 text-sm flex items-center justify-between">
+            <span>FIR Auto-Draft Generated ✨</span>
+            <span id="cctvBadge" class="hidden bg-indigo-600 text-white px-2 py-0.5 rounded text-xs">CCTV Secured</span>
+        </h3>
+        <div class="flex flex-col md:flex-row gap-4">
+            <pre id="firText" class="whitespace-pre-wrap font-mono text-xs text-green-400 flex-1"></pre>
+            
+            <!-- 🌟 UNIQUE ADD-ON: Bystander QR Code -->
+            <div id="qrCodeContainer" class="hidden w-32 shrink-0 bg-white p-2 rounded flex flex-col items-center justify-center">
+                <p class="text-[10px] text-black font-bold text-center mb-1 leading-tight">Witness<br>Evidence Link</p>
+                <div id="qrcode"></div>
+                <p class="text-[8px] text-gray-600 text-center mt-1">Scan to anonymously upload media</p>
+            </div>
+        </div>
+        <button onclick="window.location.href='/dashboard'" class="mt-4 w-full bg-green-600 hover:bg-green-500 py-2.5 rounded text-white font-bold transition text-sm shadow-lg shadow-green-900/20">View on Police Dashboard</button>
+    </div>
+
+    <!-- Input Area -->
+    <div class="w-full max-w-2xl glass-panel rounded-b-2xl p-4 flex items-center gap-2 z-10 border-t border-slate-700">
+        <input type="file" id="mediaUpload" class="hidden" accept="image/*,video/*">
+        <button id="attachBtn" class="bg-slate-700 hover:bg-slate-600 p-3 rounded-full text-white transition">📎</button>
+        <button id="micBtn" class="bg-slate-700 hover:bg-slate-600 p-3 rounded-full text-white transition relative">
+            🎤
+        </button>
+        <input type="text" id="userInput" placeholder="Type or speak (e.g. నా బైక్ పోయింది)" class="flex-1 bg-slate-800 p-3 rounded-xl border border-slate-700 outline-none text-sm focus:border-indigo-500 transition">
+        <button id="sendBtn" class="bg-indigo-600 hover:bg-indigo-500 px-5 py-3 rounded-xl font-medium transition text-sm">Send</button>
+        <button id="fileBtn" class="hidden bg-red-600 hover:bg-red-500 px-5 py-3 rounded-xl font-bold transition text-sm">File FIR</button>
+    </div>
+
+    <script>
+        const chatBox = document.getElementById('chatBox');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const micBtn = document.getElementById('micBtn');
+        const fileBtn = document.getElementById('fileBtn');
+        const langSelect = document.getElementById('langSelect');
+        const firPreview = document.getElementById('firPreview');
+        const firText = document.getElementById('firText');
+        
+        let sessionId = "user-" + Math.floor(Math.random() * 100000);
+        let userLat = null;
+        let userLng = null;
+        const API_BASE = 'http://localhost:8000';
+
+        // Auto-fetch location smartly
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(pos => {
+                userLat = pos.coords.latitude;
+                userLng = pos.coords.longitude;
+            });
+        }
+
+        // Global reference to prevent Chrome garbage collection
+        window.activeUtterance = null;
+
+        function speak(text, lang) {
+            if ('speechSynthesis' in window) {
+                // Strip simple markdown symbols so the bot doesn't pronounce asterisks
+                const cleanText = text.replace(/[*_#]/g, '');
+                const utterance = new SpeechSynthesisUtterance(cleanText);
+                window.activeUtterance = utterance; // Retain reference
+                
+                let speechLang = 'en-US';
+                if (lang === 'te') speechLang = 'te-IN';
+                else if (lang === 'hi') speechLang = 'hi-IN';
+                utterance.lang = speechLang;
+                
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function addMessage(text, isUser) {
+            const div = document.createElement('div');
+            div.className = `flex gap-3 max-w-[85%] ${isUser ? 'ml-auto flex-row-reverse' : ''}`;
+            const bubble = document.createElement('div');
+            bubble.className = `p-3 text-sm text-gray-200 ${isUser ? 'chat-bubble-user text-white' : 'chat-bubble-bot'}`;
+            bubble.textContent = text;
+            div.appendChild(bubble);
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+            
+            addMessage(text, true);
+            userInput.value = '';
+            
+            // Add typing indicator
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'flex gap-3 max-w-[85%] typing-indicator';
+            typingDiv.innerHTML = '<div class="w-8 h-8 rounded-full bg-indigo-600 shrink-0"></div><div class="chat-bubble-bot p-3 text-sm text-gray-400">...</div>';
+            chatBox.appendChild(typingDiv);
+
+            try {
+                const res = await fetch(`${API_BASE}/api/chat`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        session_id: sessionId,
+                        message: text,
+                        language: langSelect.value,
+                        lat: userLat,
+                        lng: userLng
+                    })
+                });
+                const data = await res.json();
+                
+                // Remove typing indicator
+                chatBox.lastChild.remove();
+                
+                // Show urgency warning if detected
+                if(data.is_urgent) {
+                    addMessage("🚨 SYSTEM: High priority urgency detected. Escalating...", false);
+                    document.body.style.boxShadow = "inset 0 0 50px rgba(239, 68, 68, 0.2)";
+                }
+
+                addMessage(data.reply, false);
+                speak(data.reply, langSelect.value);
+
+                if (data.ready_to_file) {
+                    fileBtn.classList.remove('hidden');
+                    sendBtn.classList.add('hidden');
+                }
+            } catch (err) {
+                console.error(err);
+                chatBox.lastChild.remove();
+                addMessage("Connection error. Is backend running?", false);
+            }
+        }
+
+        // Attach Evidence
+        const attachBtn = document.getElementById('attachBtn');
+        const mediaUpload = document.getElementById('mediaUpload');
+
+        attachBtn.addEventListener('click', () => mediaUpload.click());
+
+        mediaUpload.addEventListener('change', async () => {
+            if (mediaUpload.files.length === 0) return;
+            const file = mediaUpload.files[0];
+            addMessage(`Uploading evidence: ${file.name}...`, true);
+            
+            const formData = new FormData();
+            formData.append('session_id', sessionId);
+            formData.append('file', file);
+
+            try {
+                const res = await fetch(`${API_BASE}/api/analyze_evidence`, { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.status === "success") {
+                    addMessage(`🛡️ AI Evidence Analysis: ${data.description}`, false);
+                } else {
+                    addMessage(`❌ AI encountered an issue: ${data.error}`, false);
+                }
+            } catch (err) { addMessage("Error uploading media.", false); }
+        });
+
+        // Action Buttons
+        sendBtn.addEventListener('click', sendMessage);
+        userInput.addEventListener('keypress', e => e.key === 'Enter' && sendMessage());
+
+        // File Complaint (Generate FIR & Unique Features)
+        fileBtn.addEventListener('click', async () => {
+            fileBtn.disabled = true;
+            fileBtn.innerHTML = "⏳ Filing FIR...";
+            try {
+                const res = await fetch(`${API_BASE}/api/file_complaint`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ session_id: sessionId })
+                });
+                const data = await res.json();
+                if(data.status === "success" && data.fir) {
+                    document.getElementById('chatBox').style.height = "40%";
+                    firPreview.classList.remove('hidden');
+                    firText.textContent = data.fir;
+                    fileBtn.classList.add('hidden');
+                    
+                    if(data.tracking_id) {
+                        addMessage(`✅ Your FIR has been filed. Tracking ID: ${data.tracking_id}`, false);
+                    }
+                    
+                    // Show CCTV Badge if discovered
+                    if(data.cctvs && data.cctvs.length > 0) {
+                        const badge = document.getElementById('cctvBadge');
+                        badge.textContent = `📍 ${data.cctvs.length} CCTVs Secured`;
+                        badge.classList.remove('hidden');
+                    }
+                    
+                    // Generate Bystander Witness QR Code
+                    if(data.complaint_id) {
+                        const evidenceUrl = window.location.origin + "/evidence/" + data.complaint_id;
+                        document.getElementById('qrCodeContainer').classList.remove('hidden');
+                        new QRCode(document.getElementById("qrcode"), {
+                            text: evidenceUrl,
+                            width: 90,
+                            height: 90,
+                            colorDark : "#000000",
+                            colorLight : "#ffffff",
+                            correctLevel : QRCode.CorrectLevel.L
+                        });
+                    }
+                } else {
+                    addMessage(`❌ Error: ${data.error || 'FIR generation failed. Please try again.'}`, false);
+                    fileBtn.disabled = false;
+                    fileBtn.innerHTML = "📄 File FIR";
+                }
+            } catch(err) {
+                addMessage(`❌ Network error: Could not reach server. Please try again.`, false);
+                fileBtn.disabled = false;
+                fileBtn.innerHTML = "📄 File FIR";
+            }
+        });
+
+        // Speech Recognition (The killer rural feature)
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            const recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            
+            micBtn.addEventListener('click', () => {
+                try {
+                    window.speechSynthesis.cancel(); // stop bot speech if user interrupts
+                    recognition.lang = langSelect.value === 'te' ? 'te-IN' : langSelect.value === 'hi' ? 'hi-IN' : 'en-IN';
+                    recognition.start();
+                    micBtn.classList.add('mic-pulse', 'bg-red-600');
+                } catch(e) {
+                    console.log('Mic already active or error:', e);
+                }
+            });
+            
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                userInput.value = transcript;
+                recognition.stop();
+                micBtn.classList.remove('mic-pulse', 'bg-red-600');
+                sendMessage(); // auto-send when voice input ends
+            };
+            
+            recognition.onspeechend = () => { recognition.stop(); micBtn.classList.remove('mic-pulse', 'bg-red-600'); };
+            recognition.onerror = () => { recognition.stop(); micBtn.classList.remove('mic-pulse', 'bg-red-600'); };
+        } else {
+            micBtn.style.display = 'none';
+        }
+    </script>
+</body>
+</html>

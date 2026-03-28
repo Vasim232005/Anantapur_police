@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Police Admin Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: white; }
+        .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; }
+        .tag-high { background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.5); }
+        .tag-normal { background: rgba(59, 130, 246, 0.2); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.5); }
+        #map { height: 350px; border-radius: 12px; margin-bottom: 2rem; border: 1px solid #334155; }
+    </style>
+    <!-- Leaflet Map CSS/JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body class="p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-white">Live Crime Intel Dashboard</h1>
+                <p class="text-gray-400 mt-1">Real-time Multilingual Complaint Intelligence</p>
+            </div>
+            <div class="flex gap-4">
+                <button class="bg-indigo-600 px-4 py-2 rounded text-sm font-bold hover:bg-indigo-500 transition">Download Reports</button>
+                <a href="/" class="bg-slate-700 px-4 py-2 rounded text-sm text-gray-300 hover:text-white transition">Back to Portal</a>
+            </div>
+        </header>
+
+        <!-- Stats row -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div class="card bg-gradient-to-br from-slate-800 to-indigo-900 border-indigo-500">
+                <p class="text-xs text-indigo-300 uppercase tracking-wider font-bold mb-1">Total Cases (Today)</p>
+                <h2 class="text-4xl font-bold" id="totalCases">0</h2>
+            </div>
+            <div class="card bg-gradient-to-br from-slate-800 to-red-900 border-red-500">
+                <p class="text-xs text-red-300 uppercase tracking-wider font-bold mb-1">High Priority (Urgent)</p>
+                <h2 class="text-4xl font-bold" id="urgentCases">0</h2>
+            </div>
+             <div class="card bg-gradient-to-br from-slate-800 to-emerald-900 border-emerald-500">
+                <p class="text-xs text-emerald-300 uppercase tracking-wider font-bold mb-1">Language Dist.</p>
+                <div class="flex gap-2 text-sm mt-2 font-mono">
+                    <span class="bg-slate-800 px-2 rounded border border-slate-600">TE: <span id="teCount">0</span>%</span>
+                    <span class="bg-slate-800 px-2 rounded border border-slate-600">EN: <span id="enCount">0</span>%</span>
+                </div>
+            </div>
+            <div class="card">
+                <p class="text-xs text-gray-400 uppercase tracking-wider font-bold mb-1">System Status</p>
+                <div class="flex items-center gap-2 mt-2">
+                    <span class="w-3 h-3 rounded-full bg-green-500 animate-pulse"></span>
+                    <span class="text-sm">AI Engine Online</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 🗺️ Heat Map Section -->
+        <h3 class="text-sm font-bold uppercase tracking-widest text-indigo-400 mb-3 flex items-center gap-2">
+            <span>Live Regional Incident Heat Map</span>
+            <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+        </h3>
+        <div id="map"></div>
+
+        <!-- Table -->
+        <div class="card overflow-hidden !p-0">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-slate-800 text-gray-300 border-b border-slate-700">
+                    <tr>
+                        <th class="p-4 font-semibold uppercase">Tracking ID</th>
+                        <th class="p-4 font-semibold uppercase">Type</th>
+                        <th class="p-4 font-semibold uppercase">Urgency</th>
+                        <th class="p-4 font-semibold uppercase">Orig. Lang</th>
+                        <th class="p-4 font-semibold uppercase">Location</th>
+                        <th class="p-4 font-semibold uppercase">CCTV & Evidence</th>
+                        <th class="p-4 font-semibold uppercase">FIR Draft</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody" class="text-gray-300">
+                    <!-- Data injected via JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal for FIR View -->
+    <div id="firModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-800 border border-slate-600 w-full max-w-3xl rounded-xl p-6 relative shadow-2xl">
+            <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white">✕</button>
+            <h2 class="text-xl font-bold mb-4 flex items-center gap-2"><span class="text-indigo-400">📄</span> Official FIR Preview</h2>
+            <div class="bg-slate-900 p-4 rounded text-sm text-green-400 font-mono overflow-auto max-h-[60vh] border border-slate-700">
+                <pre id="modalFirText" class="whitespace-pre-wrap"></pre>
+            </div>
+            <div class="mt-4 p-3 bg-slate-900/50 rounded-lg border border-slate-700 flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1">Cryptographic Signature (SHA-256)</p>
+                    <p id="cryptoSigText" class="text-xs text-emerald-400 font-mono break-all"></p>
+                </div>
+                <div class="text-3xl" title="Tamper-proof Secured">🔒</div>
+            </div>
+            <div class="mt-4 flex justify-end gap-3">
+                <button onclick="window.print()" class="bg-slate-700 px-4 py-2 rounded text-sm hover:bg-slate-600 transition">Print PDF</button>
+                <button class="bg-indigo-600 px-4 py-2 rounded text-sm hover:bg-indigo-500 transition font-bold">Approve to Central DB</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let rawData = [];
+        
+        // Map Initialize
+        let map = L.map('map').setView([17.3850, 78.4867], 12); // Default to Hyderabad
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        let markersGroup = L.layerGroup().addTo(map);
+
+        async function fetchDashboard() {
+            try {
+                const res = await fetch('http://localhost:8000/api/dashboard');
+                rawData = await res.json();
+                
+                // Update stats
+                document.getElementById('totalCases').textContent = rawData.length;
+                let urgents = rawData.filter(c => c.urgency_level === 'High / Panic').length;
+                document.getElementById('urgentCases').textContent = urgents;
+                
+                let te = rawData.filter(c => c.original_language === 'te').length;
+                let total = rawData.length || 1;
+                document.getElementById('teCount').textContent = Math.round((te/total)*100);
+                document.getElementById('enCount').textContent = 100 - Math.round((te/total)*100);
+                
+                // Update Map
+                markersGroup.clearLayers();
+                const markerBounds = [];
+
+                // Geocode missing locations using Nominatim
+                const geocodeCache = {};
+                async function geocode(locationText) {
+                    if (!locationText || geocodeCache[locationText]) return geocodeCache[locationText];
+                    try {
+                        const q = encodeURIComponent(locationText + ', Andhra Pradesh, India');
+                        const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`);
+                        const data = await r.json();
+                        if (data && data.length > 0) {
+                            geocodeCache[locationText] = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+                            return geocodeCache[locationText];
+                        }
+                    } catch(e) { console.log('Geocode failed:', e); }
+                    return null;
+                }
+
+                for (const item of rawData) {
+                    let lat = item.latitude;
+                    let lng = item.longitude;
+
+                    // If no GPS coords, geocode the location text
+                    if ((!lat || !lng) && item.location && item.location !== 'Unknown') {
+                        const coords = await geocode(item.location);
+                        if (coords) { lat = coords[0]; lng = coords[1]; }
+                    }
+
+                    if (lat && lng) {
+                        const markerColor = item.urgency_level === 'High / Panic' ? 'red' : '#4f46e5';
+                        const marker = L.circleMarker([lat, lng], {
+                            radius: 10,
+                            fillColor: markerColor,
+                            color: "#fff",
+                            weight: 2,
+                            opacity: 1,
+                            fillOpacity: 0.9
+                        }).bindPopup(`<b>${item.complaint_type || 'Incident'}</b><br>📍 ${item.location}<br>🔖 ID: ${item.tracking_id || '#'+item.id}`);
+                        markersGroup.addLayer(marker);
+                        markerBounds.push([lat, lng]);
+                    }
+                }
+
+                if (markerBounds.length > 0) {
+                    map.fitBounds(markerBounds, { padding: [50, 50] });
+                }
+
+                // Render table
+                const tbody = document.getElementById('tableBody');
+                tbody.innerHTML = '';
+                
+                rawData.forEach(item => {
+                    const row = document.createElement('tr');
+                    const isUrgent = item.urgency_level === 'High / Panic';
+                    row.className = "border-b border-slate-700 hover:bg-slate-800/50 transition duration-150";
+                    row.innerHTML = `
+                        <td class="p-4 font-mono text-xs text-indigo-400 font-bold">${item.tracking_id || '#'+String(item.id).padStart(4, '0')}</td>
+                        <td class="p-4 font-bold text-white">${item.complaint_type}</td>
+                        <td class="p-4">
+                            <span class="text-xs px-2 py-1 rounded-full font-bold uppercase ${isUrgent ? 'tag-high' : 'tag-normal'}">
+                                ${isUrgent ? '🚨 ' + item.urgency_level : item.urgency_level}
+                            </span>
+                        </td>
+                        <td class="p-4 text-xs font-mono uppercase bg-slate-800 rounded mx-4 text-center mt-3 inline-block border border-slate-700">${item.original_language}</td>
+                        <td class="p-4 text-gray-400 text-sm max-w-xs truncate" title="${item.location}">
+                            ${item.location || 'Unknown'} 
+                            ${item.latitude ? '<a href="https://maps.google.com/?q='+item.latitude+','+item.longitude+'" target="_blank" class="text-indigo-400 hover:underline">🗺️</a>' : ''}
+                        </td>
+                        <td class="p-4 text-xs">
+                            ${(() => {
+                                try {
+                                    const parsed = JSON.parse(item.structured_data || '{}');
+                                    let content = '';
+                                    if(item.evidence_description) {
+                                        content += `<span class="bg-emerald-900/50 text-emerald-300 border border-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase inline-block mb-1">📸 AI MEDIA ANALYZED</span><br>`;
+                                    }
+                                    if(parsed.nearby_cctvs && parsed.nearby_cctvs.length > 0) {
+                                        content += `<span class="bg-indigo-900/50 text-indigo-300 border border-indigo-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase inline-block">📹 ${parsed.nearby_cctvs.length} CAMERAS</span>`;
+                                    }
+                                    return content || '<span class="text-gray-600">-</span>';
+                                } catch(e) { return '-'; }
+                            })()}
+                        </td>
+                        <td class="p-4">
+                            <button onclick="viewFir(${item.id})" class="text-indigo-400 hover:text-white bg-slate-700 px-3 py-1 rounded text-xs focus:ring-2 focus:ring-indigo-500">View Draft</button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (err) {
+                console.error("Failed to load dashboard data.", err);
+            }
+        }
+
+        function viewFir(id) {
+            const item = rawData.find(c => c.id === id);
+            if(item && item.fir_text) {
+                document.getElementById('modalFirText').textContent = item.fir_text;
+                document.getElementById('cryptoSigText').textContent = item.cryptographic_signature || "N/A (Unsigned)";
+                document.getElementById('firModal').classList.remove('hidden');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('firModal').classList.add('hidden');
+        }
+
+        // Fetch periodically
+        fetchDashboard();
+        setInterval(fetchDashboard, 5000);
+    </script>
+</body>
+</html>

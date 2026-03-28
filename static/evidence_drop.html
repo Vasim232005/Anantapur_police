@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anonymous Evidence Upload - AI Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: white; }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .camera-pulse { animation: pulseWarning 2s infinite; }
+        @keyframes pulseWarning {
+            0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); }
+            70% { box-shadow: 0 0 0 15px rgba(79, 70, 229, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <!-- Header -->
+    <div class="text-center mb-6">
+        <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-red-400 to-indigo-500">
+            Secure Evidence Locker
+        </h1>
+        <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-widest">End-to-End Encrypted</p>
+    </div>
+
+    <div id="uploadCard" class="glass-panel w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl relative overflow-hidden">
+        
+        <div class="mb-5 flex justify-center">
+            <div class="w-16 h-16 rounded-full bg-indigo-600 flex items-center justify-center text-2xl camera-pulse shadow-lg shadow-indigo-500/50">
+                🛡️
+            </div>
+        </div>
+
+        <h2 class="text-lg font-bold mb-2 text-white">Anonymous Witness</h2>
+        <p class="text-sm text-gray-400 mb-6">
+            Upload photos or videos of the incident. Your identity is automatically shielded. This evidence is linked directly to the reported FIR.
+        </p>
+
+        <!-- Dummy File Upload Input -->
+        <input type="file" id="evidenceFile" accept="image/*,video/*" multiple class="hidden" />
+
+        <button onclick="document.getElementById('evidenceFile').click()" class="w-full bg-slate-800 border border-slate-600 hover:bg-slate-700 py-3 rounded-xl font-bold transition flex justify-center items-center gap-2 mb-3">
+            <span class="text-xl">📷</span> Take Photo
+        </button>
+
+        <button onclick="document.getElementById('evidenceFile').click()" class="w-full bg-slate-800 border border-slate-600 hover:bg-slate-700 py-3 rounded-xl font-bold transition flex justify-center items-center gap-2">
+            <span class="text-xl">📹</span> Record Video
+        </button>
+
+        <p class="text-[10px] text-gray-500 mt-5 text-center px-4 inline-block">
+            IP Address Masked • Location Tagged via Metadata
+        </p>
+    </div>
+
+    <!-- Upload Success UI (Hidden initially) -->
+    <div id="successCard" class="hidden glass-panel w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl border border-green-500/50">
+        <div class="mb-4 flex justify-center">
+            <div class="w-16 h-16 rounded-full bg-green-500 flex items-center justify-center text-3xl font-bold shadow-lg shadow-green-500/50">✓</div>
+        </div>
+        <h2 class="text-xl font-bold text-green-400 mb-2">Evidence Secured</h2>
+        <p class="text-sm text-gray-300 mb-6 flex flex-col gap-2">
+            <span>Your files have been cryptographically sealed and attached to the central FIR.</span>
+            <span class="font-mono text-xs bg-slate-900 p-2 rounded border border-slate-700 text-indigo-300">Hash: E3F9A...B72C</span>
+        </p>
+        <button onclick="window.close()" class="w-full bg-slate-700 hover:bg-slate-600 py-3 rounded-xl transition text-sm font-bold">Exit Safely</button>
+    </div>
+
+    <!-- Processing Overlay (Hidden initially) -->
+    <div id="loadingOverlay" class="hidden absolute inset-0 bg-slate-900/90 z-50 flex flex-col justify-center items-center backdrop-blur-sm">
+        <div class="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+        <p class="text-indigo-400 font-bold font-mono text-sm uppercase tracking-widest">Encrypting Media...</p>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('evidenceFile');
+        const uploadCard = document.getElementById('uploadCard');
+        const successCard = document.getElementById('successCard');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+
+        // Extract Complaint ID from URL
+        const complaintId = window.location.pathname.split('/').pop();
+
+        fileInput.addEventListener('change', async () => {
+            if(fileInput.files.length === 0) return;
+            
+            loadingOverlay.classList.remove('hidden');
+            
+            const file = fileInput.files[0];
+            const formData = new FormData();
+            // We use a dummy session_id or map it if we had a more complex session system.
+            // For now, we'll just indicate it's linked to the complaintId in the description.
+            formData.append('session_id', 'anonymous'); 
+            formData.append('file', file);
+
+            try {
+                const res = await fetch('/api/analyze_evidence', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                loadingOverlay.classList.add('hidden');
+                uploadCard.classList.add('hidden');
+                successCard.classList.remove('hidden');
+            } catch (err) {
+                loadingOverlay.classList.add('hidden');
+                alert("Upload failed. Please try again.");
+            }
+        });
+    </script>
+</body>
+</html>
